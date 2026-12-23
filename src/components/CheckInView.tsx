@@ -24,6 +24,7 @@ import {
   toPersianDigits
 } from '../utils/date';
 import { CarryoverBanner } from './CarryoverBanner';
+import { NumberInput } from './ui';
 
 type BlockOutcomeChoice = 'done' | 'partial' | 'skipped';
 type CarryoverChoice = 'carry_over' | 'drop' | 'ask_later';
@@ -536,18 +537,13 @@ export const CheckInView: React.FC<{ initialDate?: string }> = ({
                     >
                       <Minus className="h-4 w-4" />
                     </button>
-                    <input
-                      type="number"
+                    <NumberInput
                       min={0}
-                      step={5}
+                      max={1440}
+                      fallback={0}
                       value={draft.actualMinutes}
-                      onChange={(e) =>
-                        updateDraft(block, {
-                          actualMinutes: Math.max(
-                            0,
-                            Number(e.target.value) || 0
-                          )
-                        })
+                      onValueChange={(val) =>
+                        updateDraft(block, { actualMinutes: val })
                       }
                       className="min-h-11 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-center text-sm font-extrabold text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
                     />
@@ -809,16 +805,12 @@ export const CheckInView: React.FC<{ initialDate?: string }> = ({
               >
                 <Minus className="h-4 w-4" />
               </button>
-              <input
-                type="number"
+              <NumberInput
                 min={1}
-                step={5}
+                max={1440}
+                fallback={30}
                 value={unplannedMinutes}
-                onChange={(e) =>
-                  setUnplannedMinutes(
-                    Math.max(1, Number(e.target.value) || 1)
-                  )
-                }
+                onValueChange={(val) => setUnplannedMinutes(val)}
                 className="min-h-10 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-center text-xs font-bold text-slate-900 dark:text-slate-100"
               />
               <button

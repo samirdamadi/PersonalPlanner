@@ -29,7 +29,7 @@ import type {
   TrackItem
 } from '../types/domain';
 import { usePlanner } from '../store/PlannerContext';
-import { BottomSheet, EnergyBadge, minuteToTimeInput, timeInputToMinute } from './ui';
+import { BottomSheet, EnergyBadge, NumberInput, minuteToTimeInput, timeInputToMinute } from './ui';
 import {
   DAY_LABELS_FA,
   DAY_ORDER,
@@ -58,6 +58,7 @@ const COLOR_SWATCHES = [
 const ENERGY_OPTIONS: EnergyLevel[] = ['light', 'medium', 'deep'];
 
 const CADENCE_LABELS: Record<CadenceType, string> = {
+  daily: 'هر روز',
   flexible: 'منعطف',
   times_per_week: 'چند بار در هفته',
   weekends_only: 'فقط آخرهفته',
@@ -118,6 +119,8 @@ interface DeadlineFormState {
 function getCadenceSummary(item: TrackItem): string {
   const { cadence } = item;
   switch (cadence.type) {
+    case 'daily':
+      return 'هر روز';
     case 'flexible':
       return 'منعطف';
     case 'times_per_week':
@@ -591,7 +594,7 @@ export const GoalsView: React.FC = () => {
               ? trackForm.allowedDays
               : undefined,
         fixedSlots,
-        preferSpread: trackForm.preferSpread
+        preferSpread: trackForm.cadenceType === 'daily' ? true : trackForm.preferSpread
       },
       isOptionalFiller: trackForm.isOptionalFiller,
       notes: trackForm.notes.trim() || undefined
@@ -1477,15 +1480,14 @@ export const GoalsView: React.FC = () => {
               {catForm.minBudgetMode === 'percent' ? 'مقدار کف بودجه (۰ تا ۱۰۰ درصد)' : 'مقدار کف بودجه (دقیقه در هفته)'}
             </label>
             <div className="flex items-center gap-2">
-              <input
+              <NumberInput
                 id="cat-budget-val"
-                type="number"
                 min={0}
                 max={catForm.minBudgetMode === 'percent' ? 100 : 10080}
-                step={catForm.minBudgetMode === 'percent' ? 5 : 15}
+                fallback={0}
                 value={catForm.minBudgetValue}
-                onChange={(e) =>
-                  setCatForm((p) => ({ ...p, minBudgetValue: Number(e.target.value) || 0 }))
+                onValueChange={(val) =>
+                  setCatForm((p) => ({ ...p, minBudgetValue: val }))
                 }
                 className={inputClass}
               />
@@ -1604,28 +1606,23 @@ export const GoalsView: React.FC = () => {
             </span>
             <div className="grid grid-cols-2 gap-2.5">
               <label className="relative flex items-center">
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   max={100}
+                  fallback={0}
                   value={trackForm.targetHours}
-                  onChange={(e) =>
-                    setTrackForm((p) => ({ ...p, targetHours: Number(e.target.value) || 0 }))
-                  }
+                  onValueChange={(val) => setTrackForm((p) => ({ ...p, targetHours: val }))}
                   className={`${inputClass} pl-12`}
                 />
                 <span className="absolute left-3 text-xs text-slate-500 pointer-events-none">ساعت</span>
               </label>
               <label className="relative flex items-center">
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   max={59}
-                  step={5}
+                  fallback={0}
                   value={trackForm.targetMinutes}
-                  onChange={(e) =>
-                    setTrackForm((p) => ({ ...p, targetMinutes: Number(e.target.value) || 0 }))
-                  }
+                  onValueChange={(val) => setTrackForm((p) => ({ ...p, targetMinutes: val }))}
                   className={`${inputClass} pl-14`}
                 />
                 <span className="absolute left-3 text-xs text-slate-500 pointer-events-none">دقیقه</span>
@@ -1660,15 +1657,13 @@ export const GoalsView: React.FC = () => {
               <label className={labelClass} htmlFor="trk-min-s">
                 حداقل طول هر جلسه (دقیقه)
               </label>
-              <input
+              <NumberInput
                 id="trk-min-s"
-                type="number"
                 min={15}
-                step={5}
+                max={480}
+                fallback={30}
                 value={trackForm.minSessionMinutes}
-                onChange={(e) =>
-                  setTrackForm((p) => ({ ...p, minSessionMinutes: Number(e.target.value) || 15 }))
-                }
+                onValueChange={(val) => setTrackForm((p) => ({ ...p, minSessionMinutes: val }))}
                 className={inputClass}
               />
             </div>
@@ -1676,15 +1671,13 @@ export const GoalsView: React.FC = () => {
               <label className={labelClass} htmlFor="trk-max-s">
                 حداکثر طول هر جلسه (دقیقه)
               </label>
-              <input
+              <NumberInput
                 id="trk-max-s"
-                type="number"
                 min={15}
-                step={5}
+                max={480}
+                fallback={60}
                 value={trackForm.maxSessionMinutes}
-                onChange={(e) =>
-                  setTrackForm((p) => ({ ...p, maxSessionMinutes: Number(e.target.value) || 30 }))
-                }
+                onValueChange={(val) => setTrackForm((p) => ({ ...p, maxSessionMinutes: val }))}
                 className={inputClass}
               />
             </div>
@@ -1702,6 +1695,7 @@ export const GoalsView: React.FC = () => {
                 setTrackForm((p) => ({
                   ...p,
                   cadenceType: e.target.value as CadenceType,
+                  preferSpread: e.target.value === 'daily' ? true : p.preferSpread,
                   allowedDays:
                     e.target.value === 'specific_days' && p.allowedDays.length === 0
                       ? ['sat', 'mon', 'wed']
@@ -1720,6 +1714,12 @@ export const GoalsView: React.FC = () => {
                 </option>
               ))}
             </select>
+
+            {trackForm.cadenceType === 'daily' && (
+              <p className="rounded-xl border border-indigo-500/25 bg-indigo-500/8 px-3 py-2.5 text-[11px] text-indigo-700 dark:text-indigo-200 leading-relaxed">
+                این مورد در تمام روزهای هفته (هر روز یک جلسه متناسب با هدف زمانی و ظرفیت آزاد) برنامه‌ریزی می‌شود.
+              </p>
+            )}
 
             {trackForm.cadenceType === 'times_per_week' && (
               <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3">
@@ -1833,15 +1833,13 @@ export const GoalsView: React.FC = () => {
                           }
                           className="min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs dark:[color-scheme:dark]"
                         />
-                        <input
-                          type="number"
+                        <NumberInput
                           min={15}
-                          step={15}
+                          max={480}
+                          fallback={30}
                           value={slot.durationMinutes}
-                          onChange={(e) =>
-                            updateFixedSlotDraft(idx, {
-                              durationMinutes: Number(e.target.value) || 30
-                            })
+                          onValueChange={(val) =>
+                            updateFixedSlotDraft(idx, { durationMinutes: val })
                           }
                           placeholder="دقیقه"
                           className="min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
@@ -2010,33 +2008,26 @@ export const GoalsView: React.FC = () => {
             <span className={labelClass}>تخمین کل زمان مورد نیاز</span>
             <div className="grid grid-cols-2 gap-2.5">
               <label className="relative flex items-center">
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   max={200}
+                  fallback={0}
                   value={deadlineForm.estimatedHours}
-                  onChange={(e) =>
-                    setDeadlineForm((p) => ({
-                      ...p,
-                      estimatedHours: Number(e.target.value) || 0
-                    }))
+                  onValueChange={(val) =>
+                    setDeadlineForm((p) => ({ ...p, estimatedHours: val }))
                   }
                   className={`${inputClass} pl-12`}
                 />
                 <span className="absolute left-3 text-xs text-slate-500 pointer-events-none">ساعت</span>
               </label>
               <label className="relative flex items-center">
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   max={59}
-                  step={15}
+                  fallback={0}
                   value={deadlineForm.estimatedMinutes}
-                  onChange={(e) =>
-                    setDeadlineForm((p) => ({
-                      ...p,
-                      estimatedMinutes: Number(e.target.value) || 0
-                    }))
+                  onValueChange={(val) =>
+                    setDeadlineForm((p) => ({ ...p, estimatedMinutes: val }))
                   }
                   className={`${inputClass} pl-14`}
                 />
@@ -2085,17 +2076,14 @@ export const GoalsView: React.FC = () => {
               <label className={labelClass} htmlFor="dl-min-s">
                 حداقل جلسه (دقیقه)
               </label>
-              <input
+              <NumberInput
                 id="dl-min-s"
-                type="number"
                 min={15}
-                step={5}
+                max={480}
+                fallback={30}
                 value={deadlineForm.minSessionMinutes}
-                onChange={(e) =>
-                  setDeadlineForm((p) => ({
-                    ...p,
-                    minSessionMinutes: Number(e.target.value) || 15
-                  }))
+                onValueChange={(val) =>
+                  setDeadlineForm((p) => ({ ...p, minSessionMinutes: val }))
                 }
                 className={inputClass}
               />
@@ -2104,17 +2092,14 @@ export const GoalsView: React.FC = () => {
               <label className={labelClass} htmlFor="dl-max-s">
                 حداکثر جلسه (دقیقه)
               </label>
-              <input
+              <NumberInput
                 id="dl-max-s"
-                type="number"
                 min={15}
-                step={5}
+                max={480}
+                fallback={60}
                 value={deadlineForm.maxSessionMinutes}
-                onChange={(e) =>
-                  setDeadlineForm((p) => ({
-                    ...p,
-                    maxSessionMinutes: Number(e.target.value) || 30
-                  }))
+                onValueChange={(val) =>
+                  setDeadlineForm((p) => ({ ...p, maxSessionMinutes: val }))
                 }
                 className={inputClass}
               />

@@ -1,7 +1,20 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Zap, Flame, Feather } from 'lucide-react';
 import type { EnergyLevel } from '../types/domain';
-import { ENERGY_LABELS_FA } from '../utils/date';
+import {
+  ENERGY_LABELS_FA,
+  minuteToTimeInput,
+  normalizeDigits,
+  resolveTimeWindowMinutes,
+  timeInputToMinute
+} from '../utils/date';
+
+export {
+  minuteToTimeInput,
+  normalizeDigits,
+  resolveTimeWindowMinutes,
+  timeInputToMinute
+};
 
 export const EnergyBadge: React.FC<{ energy: EnergyLevel; compact?: boolean }> = ({
   energy,
@@ -79,21 +92,82 @@ export const BottomSheet: React.FC<{
   );
 };
 
-/** Helper to parse HH:MM + optional post-midnight (+24h) checkbox into minute integer */
-export function timeInputToMinute(hhmm: string, postMidnight: boolean): number {
-  const [hStr, mStr] = hhmm.split(':');
-  const h = Math.min(23, Math.max(0, Number(hStr) || 0));
-  const m = Math.min(59, Math.max(0, Number(mStr) || 0));
-  return (postMidnight ? 1440 : 0) + h * 60 + m;
+/**
+ * Mobile-friendly controlled numeric input that never snaps back to a fallback value
+ * while the user clears or edits digits. Commits fallback/clamp only on blur.
+ */
+export interface NumberInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> {
+  value: number;
+  onValueChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  fallback?: number;
 }
 
-export function minuteToTimeInput(minute: number): { hhmm: string; postMidnight: boolean } {
-  const postMidnight = minute >= 1440;
-  const normalized = ((minute % 1440) + 1440) % 1440;
-  const h = Math.floor(normalized / 60);
-  const m = normalized % 60;
-  return {
-    hhmm: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
-    postMidnight
+export const NumberInput: React.FC<NumberInputProps> = ({
+  value,
+  onValueChange,
+  min,
+  max,
+  fallback,
+  onFocus,
+  onBlur,
+  ...rest
+}) => {
+  const [text, setText] = useState<string>(String(value));
+  const [focused, setFocused] = useState(false);
+  const lastEmittedRef = useRef<number>(value);
+
+  useEffect(() => {
+    if (!focused || value !== lastEmittedRef.current) {
+      setText(String(value));
+      lastEmittedRef.current = value;
+    }
+  }, [value, focused]);
+
+  const clamp = (n: number): number => {
+    let next = Math.round(n);
+    if (min !== undefined) next = Math.max(min, next);
+    if (max !== undefined) next = Math.min(max, next);
+    return next;
   };
-}
+
+  return (
+    <input
+      {...rest}
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9۰-۹]*"
+      dir="ltr"
+      value={text}
+      onFocus={(e) => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onChange={(e) => {
+        const cleaned = normalizeDigits(e.target.value).replace(/[^\d]/g, '');
+        setText(cleaned);
+        if (cleaned !== '') {
+          const parsed = Number(cleaned);
+          if (!Number.isNaN(parsed)) {
+            lastEmittedRef.current = parsed;
+            onValueChange(parsed);
+          }
+        }
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        const cleaned = normalizeDigits(text).replace(/[^\d]/g, '');
+        const raw = cleaned === '' ? (fallback ?? min ?? 0) : Number(cleaned);
+        const finalVal = clamp(Number.isNaN(raw) ? (fallback ?? min ?? 0) : raw);
+        setText(String(finalVal));
+        lastEmittedRef.current = finalVal;
+        if (finalVal !== value) {
+          onValueChange(finalVal);
+        }
+        onBlur?.(e);
+      }}
+    />
+  );
+};

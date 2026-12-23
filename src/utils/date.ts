@@ -131,7 +131,7 @@ export function isPostMidnightMinute(minute: number): boolean {
 export function formatTimeRange(startMinute: number, endMinute: number, persianDigits = true): string {
   const start = formatMinuteClock(startMinute, persianDigits);
   const end = formatMinuteClock(endMinute, persianDigits);
-  const suffix = startMinute >= 1440 ? ' بامداد' : '';
+  const suffix = startMinute >= 1440 || endMinute > 1440 ? ' بامداد' : '';
   return `${start} – ${end}${suffix}`;
 }
 
@@ -177,4 +177,65 @@ export function formatDisplayDate(
 export function generateId(prefix = 'id'): string {
   const rand = Math.random().toString(36).slice(2, 8);
   return `${prefix}_${Date.now().toString(36)}_${rand}`;
+}
+
+/** Convert Persian/Arabic digits to ASCII digits */
+export function normalizeDigits(input: string): string {
+  return input
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
+export function timeInputToMinute(hhmm: string, postMidnight: boolean): number {
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Math.min(23, Math.max(0, Number(hStr) || 0));
+  const m = Math.min(59, Math.max(0, Number(mStr) || 0));
+  return (postMidnight ? 1440 : 0) + h * 60 + m;
+}
+
+export function minuteToTimeInput(minute: number): { hhmm: string; postMidnight: boolean } {
+  const postMidnight = minute >= 1440;
+  const normalized = ((minute % 1440) + 1440) % 1440;
+  const h = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  return {
+    hhmm: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
+    postMidnight
+  };
+}
+
+/**
+ * Resolves a day's start/end HH:MM window cleanly for:
+ * 1) Normal daytime/evening window (e.g., 20:00 -> 23:00)
+ * 2) Cross-midnight window (e.g., 23:00 -> 01:00, with or without checkbox checked)
+ * 3) Pure post-midnight window at end of that day (e.g., 00:00 -> 02:00 with checkbox checked)
+ */
+export function resolveTimeWindowMinutes(
+  startHhmm: string,
+  endHhmm: string,
+  postMidnight: boolean
+): { startMinute: number; endMinute: number } {
+  const rawStart = timeInputToMinute(startHhmm, false);
+  const rawEnd = timeInputToMinute(endHhmm, false);
+
+  if (postMidnight) {
+    if (rawStart < 12 * 60 && rawEnd <= 12 * 60 && rawEnd > rawStart) {
+      return { startMinute: rawStart + 1440, endMinute: rawEnd + 1440 };
+    }
+    if (rawStart >= 12 * 60 && rawEnd < 12 * 60) {
+      return { startMinute: rawStart, endMinute: rawEnd + 1440 };
+    }
+    if (rawEnd === 0 && rawStart > 0) {
+      return { startMinute: rawStart, endMinute: 1440 };
+    }
+    return { startMinute: rawStart, endMinute: rawEnd };
+  }
+
+  if (rawEnd === 0 && rawStart > 0) {
+    return { startMinute: rawStart, endMinute: 1440 };
+  }
+  if (rawStart >= 12 * 60 && rawEnd <= 6 * 60) {
+    return { startMinute: rawStart, endMinute: rawEnd + 1440 };
+  }
+  return { startMinute: rawStart, endMinute: rawEnd };
 }

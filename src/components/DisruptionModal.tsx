@@ -17,7 +17,7 @@ import {
   generateId,
   getDayOfWeek
 } from '../utils/date';
-import { BottomSheet, minuteToTimeInput, timeInputToMinute } from './ui';
+import { BottomSheet, minuteToTimeInput, resolveTimeWindowMinutes, timeInputToMinute } from './ui';
 
 interface EditableWindowRow {
   id: string;
@@ -47,6 +47,12 @@ function computeRowMinutes(row: EditableWindowRow): {
   startMinute: number;
   endMinute: number;
 } {
+  if (row.startPostMidnight && row.endPostMidnight) {
+    return resolveTimeWindowMinutes(row.startHHMM, row.endHHMM, true);
+  }
+  if (!row.startPostMidnight && !row.endPostMidnight) {
+    return resolveTimeWindowMinutes(row.startHHMM, row.endHHMM, false);
+  }
   return {
     startMinute: timeInputToMinute(row.startHHMM, row.startPostMidnight),
     endMinute: timeInputToMinute(row.endHHMM, row.endPostMidnight)

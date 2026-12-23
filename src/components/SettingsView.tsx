@@ -22,7 +22,12 @@ import {
 } from 'lucide-react';
 import type { DayOfWeek, EnergyLevel, TimeWindow } from '../types/domain';
 import { usePlanner } from '../store/PlannerContext';
-import { BottomSheet, EnergyBadge, minuteToTimeInput, timeInputToMinute } from './ui';
+import {
+  BottomSheet,
+  EnergyBadge,
+  minuteToTimeInput,
+  resolveTimeWindowMinutes
+} from './ui';
 import {
   DAY_LABELS_FA,
   DAY_ORDER,
@@ -69,15 +74,11 @@ function formatIsoFa(iso?: string): string {
 }
 
 function resolveDraftMinutes(draft: WindowDraft): { startMinute: number; endMinute: number } {
-  const startMinute = timeInputToMinute(draft.startHhmm, draft.postMidnight);
-  let endMinute = timeInputToMinute(
+  return resolveTimeWindowMinutes(
+    draft.startHhmm,
     draft.endHhmm,
     draft.postMidnight || draft.endCrossesMidnight
   );
-  if (!draft.postMidnight && !draft.endCrossesMidnight && endMinute <= startMinute && draft.endHhmm === '00:00') {
-    endMinute = 1440;
-  }
-  return { startMinute, endMinute };
 }
 
 export const SettingsView: React.FC = () => {
@@ -128,7 +129,7 @@ export const SettingsView: React.FC = () => {
           id: w.id,
           startHhmm: s.hhmm,
           endHhmm: e.hhmm,
-          postMidnight: s.postMidnight,
+          postMidnight: s.postMidnight || e.postMidnight,
           endCrossesMidnight: !s.postMidnight && e.postMidnight,
           energy: w.energy,
           label: w.label ?? ''
@@ -178,9 +179,9 @@ export const SettingsView: React.FC = () => {
         );
         return;
       }
-      if (endMinute > 1680) {
+      if (endMinute > 1800) {
         setWindowError(
-          `در بازه ${toPersianDigits(i + 1)}، ساعت پایان نمی‌تواند از ۰۴:۰۰ بامداد فراتر برود.`
+          `در بازه ${toPersianDigits(i + 1)}، ساعت پایان نمی‌تواند از ۰۶:۰۰ بامداد فراتر برود.`
         );
         return;
       }
@@ -730,7 +731,7 @@ export const SettingsView: React.FC = () => {
             <div className="space-y-3">
               {windowDrafts.map((draft, idx) => {
                 const { startMinute, endMinute } = resolveDraftMinutes(draft);
-                const invalid = endMinute <= startMinute || endMinute > 1680;
+                const invalid = endMinute <= startMinute || endMinute > 1800;
                 return (
                   <div
                     key={draft.id}

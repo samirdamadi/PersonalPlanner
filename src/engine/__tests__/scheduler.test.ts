@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultState } from '../../data/defaultSeed';
 import type { DeadlineTask, PlannerState, ScheduledBlock } from '../../types/domain';
-import { addDays, getDayOfWeek } from '../../utils/date';
+import { addDays, formatTimeRange, getDayOfWeek, resolveTimeWindowMinutes } from '../../utils/date';
 import {
   applyCheckIn,
   detectPendingCarryovers,
@@ -720,5 +720,73 @@ describe('check-in and carryover engine', () => {
     expect(
       droppedState.scheduledBlocks.some((b) => b.deadlineTaskId === 'dl_overdue')
     ).toBe(false);
+  });
+
+  it('14. Daily cadence schedules one session on every day of the week without doubling up', () => {
+    const base = createDefaultState(SAT_START);
+    const state: PlannerState = {
+      ...base,
+      categories: [
+        {
+          id: 'cat_daily',
+          name: 'عادت روزانه',
+          color: '#6366f1',
+          priority: 1,
+          minBudgetMode: 'percent',
+          minBudgetValue: 30,
+          isOptional: false
+        }
+      ],
+      trackItems: [
+        {
+          id: 'trk_daily_poetry',
+          categoryId: 'cat_daily',
+          name: 'شعر روزانه',
+          priority: 1,
+          active: true,
+          targetScope: 'weekly',
+          targetMinutes: 210, // 30m x 7 days
+          cadence: { type: 'daily', preferSpread: true },
+          minSessionMinutes: 20,
+          maxSessionMinutes: 45,
+          energyRequired: 'light'
+        }
+      ]
+    };
+
+    const res = generateSchedule(state, { startDate: SAT_START, horizonDays: 7 });
+    const dailyBlocks = res.blocks.filter((b) => b.trackItemId === 'trk_daily_poetry');
+    const uniqueDays = new Set(dailyBlocks.map((b) => b.date));
+
+    expect(dailyBlocks).toHaveLength(7);
+    expect(uniqueDays.size).toBe(7);
+    for (const b of dailyBlocks) {
+      expect(b.endMinute - b.startMinute).toBe(30);
+    }
+  });
+
+  it('15. Cross-midnight and post-midnight time window resolution handles 23:00-01:00 and 00:00-02:00 cleanly', () => {
+    // 23:00 -> 01:00 with postMidnight checkbox checked (user scenario from mobile screenshot)
+    const crossChecked = resolveTimeWindowMinutes('23:00', '01:00', true);
+    expect(crossChecked).toEqual({ startMinute: 1380, endMinute: 1500 });
+    expect(formatTimeRange(crossChecked.startMinute, crossChecked.endMinute, false)).toBe(
+      '23:00 – 01:00 بامداد'
+    );
+
+    // 23:00 -> 01:00 even before checkbox is ticked
+    const crossUnchecked = resolveTimeWindowMinutes('23:00', '01:00', false);
+    expect(crossUnchecked).toEqual({ startMinute: 1380, endMinute: 1500 });
+
+    // 00:00 -> 02:00 late-night with checkbox checked
+    const lateMidnight = resolveTimeWindowMinutes('00:00', '02:00', true);
+    expect(lateMidnight).toEqual({ startMinute: 1440, endMinute: 1560 });
+
+    // 00:00 -> 02:00 early morning with checkbox unchecked
+    const earlyMorning = resolveTimeWindowMinutes('00:00', '02:00', false);
+    expect(earlyMorning).toEqual({ startMinute: 0, endMinute: 120 });
+
+    // Invalid reverse daytime range 17:00 -> 15:00 stays invalid
+    const invalidDay = resolveTimeWindowMinutes('17:00', '15:00', false);
+    expect(invalidDay.endMinute).toBeLessThanOrEqual(invalidDay.startMinute);
   });
 });

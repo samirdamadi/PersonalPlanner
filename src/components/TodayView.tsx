@@ -34,7 +34,7 @@ import {
   parseDateUTC,
   toPersianDigits
 } from '../utils/date';
-import { BottomSheet, EnergyBadge, timeInputToMinute } from './ui';
+import { BottomSheet, EnergyBadge, NumberInput, timeInputToMinute } from './ui';
 import { CarryoverBanner } from './CarryoverBanner';
 import { DisruptionModal } from './DisruptionModal';
 import { BlockEditorSheet } from './BlockEditorSheet';
@@ -881,17 +881,12 @@ export const TodayView: React.FC<{ onGoToCheckIn: (date: string) => void }> = ({
               >
                 <Minus className="h-4 w-4" />
               </button>
-              <input
-                type="number"
+              <NumberInput
                 min={15}
                 max={480}
-                step={15}
+                fallback={60}
                 value={manualDuration}
-                onChange={(e) =>
-                  setManualDuration(
-                    Math.min(480, Math.max(15, Number(e.target.value) || 15))
-                  )
-                }
+                onValueChange={(val) => setManualDuration(val)}
                 className="min-h-11 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-center text-sm font-bold text-slate-900 dark:text-slate-100"
               />
               <button

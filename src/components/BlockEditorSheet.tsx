@@ -19,6 +19,7 @@ import {
 import {
   BottomSheet,
   EnergyBadge,
+  NumberInput,
   minuteToTimeInput,
   timeInputToMinute
 } from './ui';
@@ -265,16 +266,13 @@ export const BlockEditorSheet: React.FC<{
               >
                 <Minus className="h-4 w-4" />
               </button>
-              <input
-                type="number"
+              <NumberInput
                 min={15}
                 max={480}
-                step={15}
+                fallback={30}
                 value={durationMinutes}
-                onChange={(e) => {
-                  setDurationMinutes(
-                    Math.min(480, Math.max(15, Number(e.target.value) || 15))
-                  );
+                onValueChange={(val) => {
+                  setDurationMinutes(val);
                   markTimeEdited();
                 }}
                 className="min-h-11 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-center text-sm font-bold text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"

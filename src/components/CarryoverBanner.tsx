@@ -15,6 +15,7 @@ import {
   formatDurationFa,
   toPersianDigits
 } from '../utils/date';
+import { NumberInput } from './ui';
 
 interface CarryoverDraft {
   minutes: number;
@@ -240,15 +241,13 @@ export const CarryoverBanner: React.FC = () => {
                     <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
                       مقدار انتقال (دقیقه):
                     </label>
-                    <input
-                      type="number"
+                    <NumberInput
                       min={0}
-                      step={15}
+                      max={1440}
+                      fallback={0}
                       value={draft.minutes}
-                      onChange={(e) =>
-                        updateDraft(item, {
-                          minutes: Math.max(0, Number(e.target.value) || 0)
-                        })
+                      onValueChange={(val) =>
+                        updateDraft(item, { minutes: val })
                       }
                       className="min-h-9 w-20 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-center text-xs font-bold text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
                     />

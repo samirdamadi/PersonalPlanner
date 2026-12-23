@@ -19,6 +19,7 @@ export interface Category {
 }
 
 export type CadenceType =
+  | 'daily'
   | 'flexible'
   | 'times_per_week'
   | 'weekends_only'

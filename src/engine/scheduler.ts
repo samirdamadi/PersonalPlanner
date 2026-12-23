@@ -245,6 +245,9 @@ function countRemainingWeeksInMonth(weekStartSat: string, monthEnd: string): num
 }
 
 function getSessionCap(item: TrackItem): number | null {
+  if (item.cadence.type === 'daily') {
+    return 7;
+  }
   if (item.cadence.timesPerWeek && item.cadence.timesPerWeek > 0) {
     return item.cadence.timesPerWeek;
   }
@@ -971,12 +974,17 @@ export function generateSchedule(
 
     const { minAcceptable, desired } = computeDesiredChunk(item, remaining, budget, capLimit);
     const allowedDays = getAllowedDaysSet(item);
+    const candidateDates =
+      item.cadence.type === 'daily'
+        ? week.dates.filter((d) => !budget.daysUsed.has(d))
+        : week.dates;
+    if (candidateDates.length === 0) return 0;
     const match = findBestSegment(
-      week.dates,
+      candidateDates,
       allowedDays,
       item.energyRequired,
       minAcceptable,
-      item.cadence.preferSpread,
+      item.cadence.type === 'daily' ? true : item.cadence.preferSpread,
       budget.daysUsed,
       true
     );
@@ -1022,13 +1030,18 @@ export function generateSchedule(
     if (!canScheduleTrackMore(week, item)) return false;
     const minAcceptable = Math.max(1, Math.min(item.minSessionMinutes, remaining));
     const allowedDays = getAllowedDaysSet(item);
+    const candidateDates =
+      item.cadence.type === 'daily'
+        ? week.dates.filter((d) => !budget.daysUsed.has(d))
+        : week.dates;
+    if (candidateDates.length === 0) return false;
     return (
       findBestSegment(
-        week.dates,
+        candidateDates,
         allowedDays,
         item.energyRequired,
         minAcceptable,
-        item.cadence.preferSpread,
+        item.cadence.type === 'daily' ? true : item.cadence.preferSpread,
         budget.daysUsed,
         true
       ) !== null
